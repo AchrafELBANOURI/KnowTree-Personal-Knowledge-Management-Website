@@ -12,3 +12,14 @@
 - [ ] Phase 9: accessibility, security/performance review, operations, and user documentation.
 
 At each phase update this checklist, decisions, limitations, and verification results. Keep the app runnable at phase boundaries.
+
+## Phase 1 progress (2026-12-15)
+
+- [x] Vite/React/TypeScript shell with responsive three-panel layout, light/dark themes, and persisted side-panel/theme settings.
+- [x] Spring Boot API scaffold, Spring Security baseline, Actuator health, PostgreSQL connection configuration, and Flyway V1 schema.
+- [x] Local Docker Compose definition for PostgreSQL and API container.
+- [x] Brand assets referenced in the shell direction; typography/color tokens established.
+- [ ] Replace static sample document/tree/inspector content with real Phase 2 and 3 API-backed features.
+- [ ] Set up an initial personal authentication flow.
+- [ ] Run PostgreSQL migration and API startup with container images available.
+- [ ] Add frontend routing/query/state/forms and real editor in later phases.
