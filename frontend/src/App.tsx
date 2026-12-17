@@ -1,4 +1,12 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { AnimatePresence, LazyMotion, domAnimation, m } from 'framer-motion'
+import { useForm } from 'react-hook-form'
+import { z } from 'zod'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { useAppDispatch, useAppSelector } from './app/hooks'
+import { setTheme, toggleLeftSidebar, toggleRightSidebar } from './features/preferences/preferencesSlice'
+import { clearIdentity, setIdentity, type Credentials } from './features/auth/authSlice'
+import { useGetHealthQuery, useLoginMutation } from './services/api'
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Atom, Bold, BookOpen, Check, CheckSquare, ChevronDown,
   ChevronRight, CircleHelp, Clipboard, Code2, Columns2, FileCode2, FileImage,
@@ -8,7 +16,6 @@ import {
   Undo2, X,
 } from 'lucide-react'
 
-type Theme = 'light' | 'dark'
 const navSpaces = [
   { title: 'Software Engineering', color: 'mint', open: true, folders: [
     { title: 'Frontend', open: true, notes: ['React Fundamentals', 'CSS Architecture'] },
@@ -20,25 +27,28 @@ const navSpaces = [
 ]
 
 function App() {
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('knowtree-theme') as Theme) || 'dark')
-  const [leftOpen, setLeftOpen] = useState(() => localStorage.getItem('knowtree-left') !== 'closed')
-  const [rightOpen, setRightOpen] = useState(() => localStorage.getItem('knowtree-right') !== 'closed')
+  const dispatch = useAppDispatch()
+  const { theme, leftSidebarOpen: leftOpen, rightSidebarOpen: rightOpen } = useAppSelector((state) => state.preferences)
+  const currentUser = useAppSelector((state) => state.auth.currentUser)
+  const handleAccountAction = () => currentUser ? dispatch(clearIdentity()) : setLoginOpen(true)
   const [mobileNav, setMobileNav] = useState(false)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [mode, setMode] = useState<'Editing' | 'Reading'>('Editing')
   const [activeNav, setActiveNav] = useState('Overview')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [loginOpen, setLoginOpen] = useState(false)
   const [copied, setCopied] = useState(false)
   const [activeFormat, setActiveFormat] = useState('Bold')
   const [tocActive, setTocActive] = useState('What is React?')
 
-  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem('knowtree-theme', theme) }, [theme])
-  useEffect(() => { localStorage.setItem('knowtree-left', leftOpen ? 'open' : 'closed') }, [leftOpen])
-  useEffect(() => { localStorage.setItem('knowtree-right', rightOpen ? 'open' : 'closed') }, [rightOpen])
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try { localStorage.setItem('knowtree-preferences', JSON.stringify({ theme, leftSidebarOpen: leftOpen, rightSidebarOpen: rightOpen })) } catch { /* Preferences remain available in Redux for this session. */ }
+  }, [theme, leftOpen, rightOpen])
   useEffect(() => {
     const handleKey = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') { event.preventDefault(); setSearchOpen(true) }
-      if (event.key === 'Escape') { setSearchOpen(false); setMobileNav(false); setMobileInspector(false) }
+      if (event.key === 'Escape') { setSearchOpen(false); setMobileNav(false); setMobileInspector(false); setLoginOpen(false) }
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
@@ -50,16 +60,16 @@ function App() {
   }
 
   return <div className="app-shell">
-    {(mobileNav || mobileInspector || searchOpen) && <button className="scrim" aria-label="Close overlay" onClick={() => { setMobileNav(false); setMobileInspector(false); setSearchOpen(false) }} />}
-    {leftOpen && <Sidebar mobile={mobileNav} onClose={() => setMobileNav(false)} activeNav={activeNav} setActiveNav={setActiveNav} onSearch={() => setSearchOpen(true)} onCollapse={() => setLeftOpen(false)} />}
+    {(mobileNav || mobileInspector || searchOpen || loginOpen) && <button className="scrim" aria-label="Close overlay" onClick={() => { setMobileNav(false); setMobileInspector(false); setSearchOpen(false); setLoginOpen(false) }} />}
+    {leftOpen && <Sidebar mobile={mobileNav} onClose={() => setMobileNav(false)} activeNav={activeNav} setActiveNav={setActiveNav} onSearch={() => setSearchOpen(true)} onCollapse={() => dispatch(toggleLeftSidebar())} onLogin={handleAccountAction} accountName={currentUser?.username} />}
     <main className="main-column">
       <header className="topbar">
         <div className="top-left">
-          {!leftOpen && <button className="icon-button desktop-only" aria-label="Expand knowledge navigation" onClick={() => setLeftOpen(true)}><ArrowRight size={18}/></button>}
+          {!leftOpen && <button className="icon-button desktop-only" aria-label="Expand knowledge navigation" onClick={() => dispatch(toggleLeftSidebar())}><ArrowRight size={18}/></button>}
           <button className="icon-button mobile-menu" aria-label="Open knowledge navigation" onClick={() => setMobileNav(true)}><Menu size={19}/></button>
           <nav className="breadcrumbs" aria-label="Breadcrumb"><button>Software Engineering</button><ChevronRight/><button>Frontend</button><ChevronRight/><span>React Fundamentals</span></nav>
         </div>
-        <div className="top-actions"><span className="save-status"><i/>All changes saved</span><button className="icon-button theme-toggle" aria-label="Toggle light or dark theme" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>{theme === 'light' ? <Moon size={17}/> : <Sun size={17}/>}</button><button className="share-button"><Share2 size={15}/> <span>Share</span></button><button className="icon-button mobile-inspector-toggle" aria-label="Open document intelligence" onClick={() => setMobileInspector(true)}><PanelRight size={18}/></button><button className="icon-button desktop-only" aria-label="Document actions"><MoreHorizontal size={18}/></button>{!rightOpen && <button className="icon-button desktop-only" aria-label="Expand document intelligence sidebar" onClick={() => setRightOpen(true)}><PanelRight size={18}/></button>}</div>
+        <div className="top-actions"><ApiStatus/><button className="icon-button theme-toggle" aria-label="Toggle light or dark theme" onClick={() => dispatch(setTheme(theme === 'light' ? 'dark' : 'light'))}>{theme === 'light' ? <Moon size={17}/> : <Sun size={17}/>}</button><button className="share-button"><Share2 size={15}/> <span>Share</span></button><button className="icon-button mobile-inspector-toggle" aria-label="Open document intelligence" onClick={() => setMobileInspector(true)}><PanelRight size={18}/></button><button className="icon-button desktop-only" aria-label="Document actions"><MoreHorizontal size={18}/></button>{!rightOpen && <button className="icon-button desktop-only" aria-label="Expand document intelligence sidebar" onClick={() => dispatch(toggleRightSidebar())}><PanelRight size={18}/></button>}</div>
       </header>
       <div className="editor-workspace">
         <div className="editor-main">
@@ -96,16 +106,19 @@ function App() {
             </section>
           </article></div>
         </div>
-        {rightOpen && <Inspector tocActive={tocActive} setTocActive={setTocActive} onClose={() => setRightOpen(false)} />}
+        {rightOpen && <Inspector tocActive={tocActive} setTocActive={setTocActive} onClose={() => dispatch(toggleRightSidebar())} />}
       </div>
     </main>
-    {mobileNav && <div className="mobile-drawer"><Sidebar mobile activeNav={activeNav} setActiveNav={setActiveNav} onClose={() => setMobileNav(false)} onSearch={() => {setMobileNav(false);setSearchOpen(true)}} onCollapse={() => setMobileNav(false)}/></div>}
-    {mobileInspector && <div className="mobile-drawer mobile-drawer-right"><Inspector tocActive={tocActive} setTocActive={setTocActive} onClose={() => setMobileInspector(false)} /></div>}
+    <LazyMotion features={domAnimation}><AnimatePresence>
+      {mobileNav && <m.div className="mobile-drawer" initial={{ x: '-100%' }} animate={{ x: 0 }} exit={{ x: '-100%' }} transition={{ duration: 0.2, ease: 'easeOut' }}><Sidebar mobile activeNav={activeNav} setActiveNav={setActiveNav} onClose={() => setMobileNav(false)} onSearch={() => {setMobileNav(false);setSearchOpen(true)}} onCollapse={() => setMobileNav(false)} onLogin={() => {setMobileNav(false);handleAccountAction()}} accountName={currentUser?.username}/></m.div>}
+      {mobileInspector && <m.div className="mobile-drawer mobile-drawer-right" initial={{ x: '100%' }} animate={{ x: 0 }} exit={{ x: '100%' }} transition={{ duration: 0.2, ease: 'easeOut' }}><Inspector tocActive={tocActive} setTocActive={setTocActive} onClose={() => setMobileInspector(false)} /></m.div>}
+    </AnimatePresence></LazyMotion>
     {searchOpen && <div className="search-dialog"><div className="search-dialog-top"><Search size={18}/><input autoFocus placeholder="Search your knowledge..."/><kbd>ESC</kbd></div><p>QUICK ACCESS</p><button><BookOpen size={15}/> React Fundamentals <span>Note</span></button><button><Folder size={15}/> Frontend <span>Folder</span></button><button><Keyboard size={15}/> Search shortcuts <span>⌘ K</span></button></div>}
+    {loginOpen && <SignInDialog onClose={() => setLoginOpen(false)} />}
   </div>
 }
 
-function Sidebar({ mobile, activeNav, setActiveNav, onClose, onSearch, onCollapse }: {mobile?:boolean;activeNav:string;setActiveNav:(value:string)=>void;onClose:()=>void;onSearch:()=>void;onCollapse:()=>void}) {
+function Sidebar({ mobile, activeNav, setActiveNav, onClose, onSearch, onCollapse, onLogin, accountName }: {mobile?:boolean;activeNav:string;setActiveNav:(value:string)=>void;onClose:()=>void;onSearch:()=>void;onCollapse:()=>void;onLogin:()=>void;accountName?:string}) {
   return <aside className={`left-panel ${mobile ? 'mobile-open' : ''}`} aria-label="Knowledge navigation">
     <div className="brand-row"><div className="brand-mark"><Leaf size={17}/></div><span>knowtree</span>{mobile ? <button className="icon-button sidebar-collapse" aria-label="Close navigation" onClick={onClose}><X size={17}/></button> : <button className="icon-button sidebar-collapse" aria-label="Collapse navigation sidebar" onClick={onCollapse}><ArrowLeft size={17}/></button>}</div>
     <button className="workspace-select"><span className="workspace-avatar">A</span><span className="workspace-label"><b>Ashraf's workspace</b><small>Personal</small></span><ChevronDown size={15}/></button>
@@ -117,7 +130,7 @@ function Sidebar({ mobile, activeNav, setActiveNav, onClose, onSearch, onCollaps
       </div>
       <div className="learning-section"><p className="section-label">LEARNING</p><NavItem icon={<span className="material-symbol">school</span>} label="Revision center" badge="12" active={activeNav==='Revision center'} onClick={() => setActiveNav('Revision center')}/><NavItem icon={<span className="material-symbol">style</span>} label="Flashcards" active={activeNav==='Flashcards'} onClick={() => setActiveNav('Flashcards')}/></div>
     </nav>
-    <div className="sidebar-footer"><button className="profile-button"><span className="profile-avatar">A</span><span><b>Ashraf</b><small>Free plan</small></span><Settings2 size={16}/></button></div>
+    <div className="sidebar-footer"><button className="profile-button" onClick={onLogin} aria-label={accountName ? `Sign out ${accountName}` : "Sign in to the local account"}><span className="profile-avatar">A</span><span><b>{accountName ?? 'Ashraf'}</b><small>{accountName ? 'Signed in' : 'Local account'}</small></span><Settings2 size={16}/></button></div>
   </aside>
 }
 
@@ -132,6 +145,42 @@ function Inspector({tocActive,setTocActive,onClose}:{tocActive:string;setTocActi
     <div className="inspector-bottom"><button><ArrowDownToLine size={14}/> Export</button><button aria-label="Close document intelligence" onClick={onClose}><ArrowRight size={16}/></button></div>
   </aside>
 }
+
+const signInSchema = z.object({
+  username: z.string().trim().min(1, 'Enter the local account username.'),
+  password: z.string().min(1, 'Enter the local account password.'),
+})
+type SignInValues = z.infer<typeof signInSchema>
+
+function SignInDialog({ onClose }: { onClose: () => void }) {
+  const dispatch = useAppDispatch()
+  const [login, { isLoading }] = useLoginMutation()
+  const [requestError, setRequestError] = useState('')
+  const { register, handleSubmit, formState: { errors } } = useForm<SignInValues>({ resolver: zodResolver(signInSchema) })
+  const submit = async (credentials: Credentials) => {
+    setRequestError('')
+    try {
+      const currentUser = await login(credentials).unwrap()
+      dispatch(setIdentity({ credentials, currentUser }))
+      onClose()
+    } catch {
+      setRequestError('Sign-in failed. Check the local credentials in your .env file and make sure the API is running.')
+    }
+  }
+  return <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="sign-in-title">
+    <div className="auth-dialog-heading"><span className="brand-mark"><Leaf size={17}/></span><button className="icon-button" aria-label="Close sign-in" onClick={onClose}><X size={17}/></button></div>
+    <h2 id="sign-in-title">Connect your workspace</h2><p>Use the local account configured for the Knowtree API.</p>
+    <form onSubmit={handleSubmit(submit)} noValidate>
+      <label htmlFor="local-username">Username</label><input id="local-username" autoComplete="username" {...register('username')}/>{errors.username&&<small className="field-error">{errors.username.message}</small>}
+      <label htmlFor="local-password">Password</label><input id="local-password" type="password" autoComplete="current-password" {...register('password')}/>{errors.password&&<small className="field-error">{errors.password.message}</small>}
+      {requestError&&<p className="auth-error" role="alert">{requestError}</p>}
+      <button className="auth-submit" disabled={isLoading}>{isLoading?'Connecting…':'Sign in'}</button>
+    </form>
+    <small className="auth-note">Credentials stay in memory for this browser session.</small>
+  </section>
+}
+
+function ApiStatus(){const {isLoading,isError,isSuccess}=useGetHealthQuery(undefined,{pollingInterval:30000});const label=isLoading?'Checking API':isError?'API offline':isSuccess?'API connected':'API status';return <span className={`save-status ${isError?'api-error':''}`} title={label}><i/>{label}</span>}
 function Backlink({title,detail}:{title:string;detail:string}){return <button className="backlink"><span className="backlink-file"><FileText size={14}/></span><span><b>{title}</b><small>{detail}</small></span><ChevronRight size={13}/></button>}
 function Property({label,children}:{label:string;children:ReactNode}){return <div className="property-row"><span>{label}</span><b>{children}</b></div>}
 function ConceptLink({children}:{children:ReactNode}){return <button className="concept-link"><BookOpen size={13}/>{children}</button>}
