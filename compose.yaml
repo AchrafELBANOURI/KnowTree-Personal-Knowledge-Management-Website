@@ -2,6 +2,15 @@
 name: knowtree
 
 services:
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    depends_on:
+      - api
+    ports:
+      - "3000:80"
+
   api:
     build:
       context: ./backend
