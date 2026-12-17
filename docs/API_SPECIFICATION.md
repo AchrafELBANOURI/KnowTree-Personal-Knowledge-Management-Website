@@ -1,9 +1,13 @@
 # API Specification (Initial Contract)
 
-Base path: `/api`; JSON DTOs; UUID resource identifiers; owner derived from authenticated principal. Use consistent problem responses with stable error code, message, field errors, and request ID.
+Base path: `/api`; JSON DTOs; UUID resource identifiers; owner derived from authenticated principal. The health endpoint is public. Other API endpoints require the configured local HTTP Basic identity at this stage. Use consistent problem responses with stable error code, message, field errors, and request ID.
+
+## Current foundation endpoint
+- `GET /api/health`: public liveness response with service name and timestamp.
+- `GET /actuator/health`: limited health response for local orchestration.
 
 ## Groups
-- `/auth`: local session/login/logout/current user, according to selected deployment auth mode.
+- `/auth`: planned durable login/logout/current-user endpoints; Phase 1 currently protects non-health API routes with a local environment-configured HTTP Basic identity.
 - `/knowledge-spaces`, `/knowledge-nodes`: list/create/update/archive/delete, children, duplicate, move, reorder. Move body includes destination parent and optional ordering anchor; reject cycles and invalid parent kinds.
 - `/documents/{noteId}`: get structured content and revision; `PUT` autosave with expected revision/ETag; conflict returns 409/412 and current revision metadata.
 - `/media`: multipart upload, metadata lookup, authorized streaming/download, deletion/replacement.

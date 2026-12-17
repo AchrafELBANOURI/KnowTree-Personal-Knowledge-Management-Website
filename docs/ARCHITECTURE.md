@@ -4,7 +4,7 @@
 A modular monolith: React/TypeScript SPA, Spring Boot REST API, and PostgreSQL. Keep domain boundaries explicit without microservices. Suggested backend modules: identity, workspace/preferences, knowledge, document, media, linking, question, revision, and search.
 
 ## Runtime boundaries
-- Frontend owns presentation, navigation state, editor interactions, and request caching. React Router, TanStack Query, Zustand for UI preferences, RHF/Zod for forms.
+- Frontend uses React Router for navigation, Redux Toolkit for shared client state and preferences, and RTK Query for API requests/cache/invalidation. Feature-local transient UI state stays in component state. React Hook Form and Zod validate the local sign-in flow and should be reused for domain forms; server validation remains authoritative.
 - Backend owns authorization, hierarchy invariants, document persistence, autosave ordering, media lifecycle, review logic, and search.
 - PostgreSQL is authoritative. Browser storage may retain UI preferences or transient recovery data but is not the persistence system.
 - Local filesystem media sits behind a storage interface; the database stores opaque asset IDs and metadata, never arbitrary paths.
@@ -32,7 +32,9 @@ Debounce client writes, expose dirty/saving/saved/error states, and flush before
 Spring Security protects REST routes. Resolve current owner from authenticated principal, never trust owner IDs from request payloads. Start with a simple local personal-account configuration while keeping ownership columns and authorization checks on every resource. Use DTOs, Bean Validation, centralized errors, pagination, and transaction boundaries.
 
 ## Operations
-Docker Compose for PostgreSQL and development. Flyway is the schema authority; Hibernate validates mappings but does not generate production schema. Actuator health endpoints are limited appropriately. Logs contain identifiers and status, not document contents or secrets.
+Docker Compose runs PostgreSQL, the API, and an Nginx-served frontend; the Nginx layer serves the SPA and proxies `/api` to the API service. Vite proxies `/api` during development. Flyway is the schema authority; Hibernate validates mappings but does not generate production schema. Actuator health endpoints are limited appropriately. A manual custom-format `pg_dump` workflow is in `scripts/backup-db.sh`; backups need off-machine retention and periodic restore checks before production use. Logs contain identifiers and status, not document contents or secrets.
+
+The modular monolith uses package boundaries as internal module APIs. Keep integration contracts independent of Spring wiring where practical. Use domain events and ports for future extraction; do not distribute modules or add Kafka/Redis until a measured use case calls for asynchronous delivery, caching, or coordination.
 
 ## Frontend structure
 Feature-oriented modules (`features/knowledge`, `document`, `questions`, `revision`, `search`, `preferences`) over shared UI, API client, and domain types. Keep Lexical plugins/nodes in editor packages organized by block family. The responsive workspace shell composes collapsible navigation, editor, and inspector; use drawers on narrow screens and persist panel dimensions.

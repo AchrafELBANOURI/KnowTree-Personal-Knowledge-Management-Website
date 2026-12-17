@@ -26,6 +26,24 @@ Before adding a dependency, record package, version, upstream license, transitiv
 
 ## Phase 1 implementation notes
 
-- Frontend package versions are recorded in `frontend/package-lock.json`; React/Vite and Lucide are MIT licensed, TypeScript is Apache-2.0, and React type declarations are MIT.
+- Frontend package versions are pinned in `frontend/package.json` and `frontend/package-lock.json`; verify upstream and transitive licenses when adding packages. Current React, Redux Toolkit, RTK Query, Tailwind, Framer Motion, Vite, React Hook Form, Zod, and Lucide dependencies use permissive open-source licenses.
 - Flyway V1 establishes initial owner, hierarchy, documents, media, tags, links, questions, revision, preference, and color tables. Cross-row hierarchy and ownership constraints still require service-layer enforcement.
 - Local Compose credentials are development-only. Replace with environment-managed secrets before any shared or production deployment.
+
+
+## Phase 1 architecture choices
+- Redux Toolkit owns shared frontend preferences; RTK Query owns request lifecycle and server cache. Do not add Zustand or TanStack Query to this app.
+- React Router is the navigation foundation. Framer Motion is reserved for brief drawer transitions; CSS remains preferred for simple hover/focus effects.
+- Backend packages begin with `identity` and `platform.health` boundaries. Use Java records for immutable request/response DTOs. Add sealed types only when a closed set of domain alternatives exists.
+- Spring Security uses an environment-configured personal development identity with BCrypt and stateless HTTP Basic for the initial API. The frontend sign-in form validates credentials through `/api/auth/me`; credentials are held only in Redux memory. This is a foundation, not multi-user account management; durable user accounts and per-resource ownership wiring remain part of knowledge/identity features.
+- Nginx serves the production SPA and proxies API routes; Vite retains its development proxy.
+- Add indexes to support known lookup paths. Defer partitioning until data volume and query plans show a clear benefit.
+- Keep manual PostgreSQL custom-format backups and document restore/retention. Production needs off-machine copies and restore drills.
+
+## Deferred tools and adoption triggers
+- Spring AOP: add for cross-cutting telemetry or auditing only when explicit aspects simplify repeated behavior; keep authorization and business rules in normal code.
+- Spring Data Specifications / CriteriaBuilder: add when search filters become combinatorial; use explicit repositories or SQL for simpler queries.
+- Kafka: defer until durable asynchronous workflows or independently deployed consumers require a broker.
+- Redis: defer until measured cache, distributed rate-limit, or coordination needs justify an additional stateful service.
+- Database partitioning: defer until table growth and query plans justify the operational and migration cost.
+- React Hook Form and Zod validate the local sign-in form; reuse them for feature forms while keeping server validation authoritative.
