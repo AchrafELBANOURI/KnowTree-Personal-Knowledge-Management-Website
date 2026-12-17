@@ -1,0 +1,32 @@
+
+# Dependencies
+node_modules/
+
+# Frontend build artifacts
+frontend/dist/
+frontend/.vite/
+
+# Backend build artifacts
+backend/target/
+
+# IDEs
+.memory/
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+
+# Temporary files
+*.tmp
+
+# Database backups
+backups/

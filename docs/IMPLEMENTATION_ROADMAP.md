@@ -1,7 +1,7 @@
 # Implementation Roadmap
 
 - [x] Phase 0: inspect repository; establish product, architecture, data, API, editor, and risk documentation.
-- [ ] Phase 1: foundation, local Compose/PostgreSQL, Spring Boot, React/Vite, migrations, identity foundation, responsive themed shell.
+- [x] Phase 1: foundation, local Compose/PostgreSQL, Spring Boot, React/Vite, migrations, identity foundation, responsive themed shell.
 - [ ] Phase 2: owner-scoped hierarchy CRUD, recursive tree, move/reorder/duplicate/archive.
 - [ ] Phase 3: Lexical foundation, core text blocks, read/edit, revision-aware autosave, outline.
 - [ ] Phase 4: code, math, tables, lists/checklists, and editor extensions.
@@ -12,3 +12,15 @@
 - [ ] Phase 9: accessibility, security/performance review, operations, and user documentation.
 
 At each phase update this checklist, decisions, limitations, and verification results. Keep the app runnable at phase boundaries.
+
+## Phase 1 completion (2026-12-16)
+- [x] React/TypeScript/Vite shell with desktop/mobile layouts, persisted light/dark theme, and collapsible sidebars.
+- [x] Redux Toolkit shared preferences/auth state, RTK Query API health and sign-in client, and React Router foundation.
+- [x] Tailwind CSS setup, React Hook Form/Zod local sign-in form, and Framer Motion mobile drawer transitions.
+- [x] Spring Boot modular package boundaries, record-based health/current-user DTOs, environment-configured BCrypt-backed personal HTTP Basic identity, and Actuator health.
+- [x] PostgreSQL schema/migrations and database/API integration verified by the project owner.
+- [x] Docker Compose services for PostgreSQL, API, and Nginx frontend; Vite proxy retained for development.
+- [x] PostgreSQL backup script with custom-format dumps and a documented restore drill.
+- [x] Frontend production build, Compose configuration, and Java 25 compilation verified during implementation.
+
+The workspace note content remains a visual scaffold pending later knowledge/document phases. The local HTTP Basic identity is an initial single-user foundation; persistent account flows and end-to-end owner scoping will be completed with their domain features. Scheduled off-machine backups and restore drills are operational follow-up before production use.
