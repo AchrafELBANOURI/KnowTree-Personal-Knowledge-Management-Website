@@ -22,7 +22,7 @@ erDiagram
 
 ## Entities and constraints
 - `users`: UUID, unique normalized login, password hash/status, timestamps.
-- `knowledge_nodes`: UUID, owner FK, nullable parent self-FK, kind enum/check, title, sort key, archived timestamp, timestamps. Root iff SPACE; parent-kind and cycle invariants are checked transactionally. Index `(owner_id,parent_id,sort_key)` and `(owner_id,kind)`.
+- `knowledge_nodes`: UUID, owner FK, nullable parent self-FK, kind enum/check, title, sort key, archived timestamp, timestamps. Root iff SPACE; a composite `(parent_id,owner_id)` foreign key prevents cross-owner parent links. Parent-kind and cycle invariants are checked transactionally. Index `(owner_id,parent_id,sort_key)` and `(owner_id,kind)`.
 - `documents`: UUID, unique `note_node_id` FK, `content_json JSONB`, schema version, revision bigint, timestamps. Keep note title out of this table.
 - `media_assets`: UUID, owner, opaque storage key, media type, size, checksum, dimensions/duration, timestamps; never store user-supplied paths.
 - `internal_links`: UUID, owner, source document, target node, optional stable heading anchor, link type and timestamps. Index target for backlinks and source for outgoing links.
