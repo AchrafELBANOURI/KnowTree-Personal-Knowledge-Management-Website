@@ -47,3 +47,8 @@ Before adding a dependency, record package, version, upstream license, transitiv
 - Redis: defer until measured cache, distributed rate-limit, or coordination needs justify an additional stateful service.
 - Database partitioning: defer until table growth and query plans justify the operational and migration cost.
 - React Hook Form and Zod validate the local sign-in form; reuse them for feature forms while keeping server validation authoritative.
+
+## Phase 2 decisions
+- The configured local HTTP Basic username resolves to a database owner row on first hierarchy API use. The row uses the configured password hash; durable multi-user identity provisioning remains deferred.
+- Hierarchy mutations are transactional and owner-filtered. Database foreign keys enforce owner consistency for parent links; service checks enforce node-kind and cycle rules.
+- Archive is recursive and soft; delete is physical and cascades through descendants and dependent records. Duplication currently copies the node subtree only; document copying will be implemented with the document phase.

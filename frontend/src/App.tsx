@@ -6,7 +6,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { useAppDispatch, useAppSelector } from './app/hooks'
 import { setTheme, toggleLeftSidebar, toggleRightSidebar } from './features/preferences/preferencesSlice'
 import { clearIdentity, setIdentity, type Credentials } from './features/auth/authSlice'
-import { useGetHealthQuery, useLoginMutation } from './services/api'
+import { api, useGetHealthQuery, useLoginMutation, useGetKnowledgeTreeQuery, useGetKnowledgeNodesQuery, useCreateKnowledgeNodeMutation, useRenameKnowledgeNodeMutation, useMoveKnowledgeNodeMutation, useReorderKnowledgeNodesMutation, useDuplicateKnowledgeNodeMutation, useArchiveKnowledgeNodeMutation, useDeleteKnowledgeNodeMutation, type KnowledgeTreeNode, type NodeKind } from './services/api'
 import {
   ArrowDownToLine, ArrowLeft, ArrowRight, Atom, Bold, BookOpen, Check, CheckSquare, ChevronDown,
   ChevronRight, CircleHelp, Clipboard, Code2, Columns2, FileCode2, FileImage,
@@ -16,21 +16,11 @@ import {
   Undo2, X,
 } from 'lucide-react'
 
-const navSpaces = [
-  { title: 'Software Engineering', color: 'mint', open: true, folders: [
-    { title: 'Frontend', open: true, notes: ['React Fundamentals', 'CSS Architecture'] },
-    { title: 'Backend', open: false, notes: ['REST API Design'] },
-    { title: 'Databases', open: false, notes: ['Indexing Strategies'] },
-  ] },
-  { title: 'System Design', color: 'blue', open: false, folders: [] },
-  { title: 'Python & AI', color: 'violet', open: false, folders: [] },
-]
-
 function App() {
   const dispatch = useAppDispatch()
   const { theme, leftSidebarOpen: leftOpen, rightSidebarOpen: rightOpen } = useAppSelector((state) => state.preferences)
   const currentUser = useAppSelector((state) => state.auth.currentUser)
-  const handleAccountAction = () => currentUser ? dispatch(clearIdentity()) : setLoginOpen(true)
+  const handleAccountAction = () => { if (currentUser) { dispatch(clearIdentity()); dispatch(api.util.resetApiState()) } else setLoginOpen(true) }
   const [mobileNav, setMobileNav] = useState(false)
   const [mobileInspector, setMobileInspector] = useState(false)
   const [mode, setMode] = useState<'Editing' | 'Reading'>('Editing')
@@ -119,19 +109,53 @@ function App() {
 }
 
 function Sidebar({ mobile, activeNav, setActiveNav, onClose, onSearch, onCollapse, onLogin, accountName }: {mobile?:boolean;activeNav:string;setActiveNav:(value:string)=>void;onClose:()=>void;onSearch:()=>void;onCollapse:()=>void;onLogin:()=>void;accountName?:string}) {
+  const { data: tree = [], isLoading, isError } = useGetKnowledgeTreeQuery()
   return <aside className={`left-panel ${mobile ? 'mobile-open' : ''}`} aria-label="Knowledge navigation">
     <div className="brand-row"><div className="brand-mark"><Leaf size={17}/></div><span>knowtree</span>{mobile ? <button className="icon-button sidebar-collapse" aria-label="Close navigation" onClick={onClose}><X size={17}/></button> : <button className="icon-button sidebar-collapse" aria-label="Collapse navigation sidebar" onClick={onCollapse}><ArrowLeft size={17}/></button>}</div>
     <button className="workspace-select"><span className="workspace-avatar">A</span><span className="workspace-label"><b>Ashraf's workspace</b><small>Personal</small></span><ChevronDown size={15}/></button>
     <button className="search-trigger" onClick={onSearch}><Search size={16}/><span>Search anything...</span><kbd>⌘K</kbd></button>
     <nav className="sidebar-nav"><div className="nav-group"><p className="section-label">WORKSPACE</p><NavItem icon={<span className="material-symbol">▦</span>} label="Overview" active={activeNav==='Overview'} onClick={() => setActiveNav('Overview')}/><NavItem icon={<BookOpen size={16}/>} label="All knowledge" active={activeNav==='All knowledge'} onClick={() => setActiveNav('All knowledge')}/></div>
       <div className="spaces-section"><div className="section-heading"><p className="section-label">KNOWLEDGE SPACES</p><button className="tiny-button" aria-label="Create knowledge space"><Plus size={15}/></button></div>
-        {navSpaces.map(space => <div className="space-group" key={space.title}><button className="space-row"><ChevronDown className={space.open ? '' : 'closed-chevron'} size={14}/><span className={`space-dot ${space.color}`}/><span>{space.title}</span><MoreHorizontal className="space-more" size={15}/></button>{space.open && <div className="tree-children">{space.folders.map(folder => <div className="folder-group" key={folder.title}><button className="folder-row"><ChevronDown className={folder.open ? '' : 'closed-chevron'} size={13}/>{folder.open ? <FolderOpen size={15}/> : <Folder size={15}/>}<span>{folder.title}</span><MoreHorizontal className="node-more" size={14}/></button>{folder.open && folder.notes.map(note => <button className={`note-row ${note==='React Fundamentals'?'current-note':''}`} key={note} onClick={() => setActiveNav(note)}><FileText size={14}/><span>{note}</span><MoreHorizontal className="node-more" size={14}/></button>)}</div>)}</div>}</div>)}
-        <button className="create-space"><Plus size={15}/>Create a space</button>
+        {isLoading && <p className="tree-message">Loading your knowledge…</p>}{isError && <p className="tree-message">Sign in to load your knowledge.</p>}
+        {tree.map(node => <TreeBranch key={node.id} node={node} depth={0} onSelect={setActiveNav}/>)}
+        <CreateNodeButton kind="SPACE" parentId={null} label="Create a space" />
       </div>
       <div className="learning-section"><p className="section-label">LEARNING</p><NavItem icon={<span className="material-symbol">school</span>} label="Revision center" badge="12" active={activeNav==='Revision center'} onClick={() => setActiveNav('Revision center')}/><NavItem icon={<span className="material-symbol">style</span>} label="Flashcards" active={activeNav==='Flashcards'} onClick={() => setActiveNav('Flashcards')}/></div>
     </nav>
     <div className="sidebar-footer"><button className="profile-button" onClick={onLogin} aria-label={accountName ? `Sign out ${accountName}` : "Sign in to the local account"}><span className="profile-avatar">A</span><span><b>{accountName ?? 'Ashraf'}</b><small>{accountName ? 'Signed in' : 'Local account'}</small></span><Settings2 size={16}/></button></div>
   </aside>
+}
+
+function CreateNodeButton({kind,parentId,label}:{kind:NodeKind;parentId:string|null;label:string}) {
+  const [create] = useCreateKnowledgeNodeMutation()
+  return <button className="create-space" onClick={async()=>{const title=window.prompt(`Name your ${kind.toLowerCase()}:`);if(title?.trim()) await create({title:title.trim(),kind,parentId})}}><Plus size={15}/>{label}</button>
+}
+
+function TreeBranch({node,depth,onSelect}:{node:KnowledgeTreeNode;depth:number;onSelect:(title:string)=>void}) {
+  const {data:allNodes=[]}=useGetKnowledgeNodesQuery()
+  const [expanded,setExpanded]=useState(depth<2)
+  const [rename]=useRenameKnowledgeNodeMutation()
+  const [move]=useMoveKnowledgeNodeMutation()
+  const [reorder]=useReorderKnowledgeNodesMutation()
+  const [duplicate]=useDuplicateKnowledgeNodeMutation()
+  const [archive]=useArchiveKnowledgeNodeMutation()
+  const [deleteNode]=useDeleteKnowledgeNodeMutation()
+  const className=node.kind==='SPACE'?'space-row':node.kind==='FOLDER'?'folder-row':'note-row'
+  const Icon=node.kind==='SPACE'?BookOpen:node.kind==='FOLDER'?(expanded?FolderOpen:Folder):FileText
+  return <div className={node.kind==='SPACE'?'space-group':node.kind==='FOLDER'?'folder-group':'note-group'}>
+    <div className={className}>
+      {node.kind!=='NOTE'&&<button className="tree-toggle" aria-label={`${expanded?'Collapse':'Expand'} ${node.title}`} onClick={()=>setExpanded(!expanded)}><ChevronDown className={expanded?'':'closed-chevron'} size={13}/></button>}
+      <button className="tree-select" onClick={()=>onSelect(node.title)}><Icon size={15}/><span>{node.title}</span></button>
+      <details className="node-actions"><summary aria-label={`Actions for ${node.title}`}><MoreHorizontal size={14}/></summary><div className="node-action-menu">
+        <button onClick={async()=>{const title=window.prompt('Rename node:',node.title);if(title?.trim()) await rename({id:node.id,title:title.trim()})}}>Rename</button>
+        {node.kind!=='SPACE'&&<button onClick={async()=>{const choices=allNodes.filter(candidate=>candidate.id!==node.id&&candidate.kind!=='NOTE');const menu=choices.map((candidate,index)=>`${index+1}. ${candidate.title}`).join('\n');const selection=window.prompt(`Choose destination parent by number:\n${menu}`);if(selection!==null){const parentId=choices[Number(selection)-1]?.id;if(parentId) await move({id:node.id,parentId})}}}>Move</button>}
+        <button onClick={async()=>{const siblings=allNodes.filter(candidate=>candidate.parentId===node.parentId).sort((a,b)=>a.sortOrder-b.sortOrder);const menu=siblings.map((sibling,index)=>`${index+1}. ${sibling.title}`).join('\n');const order=window.prompt(`Enter sibling order as numbers separated by commas:\n${menu}`);if(order!==null){const orderedIds=order.split(',').map(value=>siblings[Number(value.trim())-1]?.id).filter((value):value is string=>Boolean(value));await reorder({parentId:node.parentId,orderedIds})}}}>Reorder siblings</button>
+        <button onClick={()=>void duplicate(node.id)}>Duplicate</button><button onClick={async()=>{if(window.confirm(`Archive “${node.title}” and its descendants?`)) await archive(node.id)}}>Archive</button>
+        <button onClick={async()=>{if(window.confirm(`Permanently delete “${node.title}” and its children?`)) await deleteNode(node.id)}}>Delete</button>
+      </div></details>
+    </div>
+    {node.kind!=='NOTE'&&expanded&&<div className="tree-children">{node.children.map(child=><TreeBranch key={child.id} node={child} depth={depth+1} onSelect={onSelect}/>)}<CreateNodeButton kind="FOLDER" parentId={node.id} label="Add folder"/><CreateNodeButton kind="NOTE" parentId={node.id} label="Add note"/></div>}
+  </div>
 }
 
 function Inspector({tocActive,setTocActive,onClose}:{tocActive:string;setTocActive:(value:string)=>void;onClose:()=>void}) {
@@ -162,6 +186,7 @@ function SignInDialog({ onClose }: { onClose: () => void }) {
     try {
       const currentUser = await login(credentials).unwrap()
       dispatch(setIdentity({ credentials, currentUser }))
+      dispatch(api.util.invalidateTags(['KnowledgeNode']))
       onClose()
     } catch {
       setRequestError('Sign-in failed. Check the local credentials in your .env file and make sure the API is running.')
